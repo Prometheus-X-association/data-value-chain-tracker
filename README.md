@@ -479,6 +479,30 @@ Result:
 
 The small difference comes from normalizing the raw weights into the percentage-based format expected by the smart contract.
 
+## Robustness & performance
+
+- **Health endpoints** (no credentials): `GET /health` (liveness) and `GET /health/ready` (readiness) on
+  core-api (`:9081`, MongoDB ping), trace-api (`:9091`, MongoDB ping; reports the RPC node) and incentive-api
+  (`:3000`, RPC node). Readiness returns `503` with `"status":"not_ready"` when a dependency is down.
+  The gateway publishes only liveness: `GET /api/health` and `GET /trace-api/health`; readiness stays on the
+  internal network. Code: [healthRoutes.js](app/express-server/src/routes/healthRoutes.js),
+  [trace-api server.js](trace-api/src/server.js), [incentive-api server.ts](incentive/api/src/server.ts).
+- **Docker healthchecks and restart policy**: [docker-compose.yml](docker-compose.yml) checks the readiness
+  endpoint of each API with Node (no curl/wget on the slim images); every service has
+  `restart: unless-stopped`, and the trace-api starts once core-api and incentive-api are healthy.
+- **Container restart test**: `make test-restart` ([scripts/restart-test.sh](scripts/restart-test.sh)) crashes
+  (SIGKILL) and restarts core-api, trace-api, incentive-api and mongodb on the running stack and checks that
+  they recover and that recorded data persists. Output of a run:
+  [docs/evidence/restart-test-2026-12-10.txt](docs/evidence/restart-test-2026-12-10.txt).
+- **Malformed-input tests** (part of `make test`): invalid JSON (400), oversized bodies (413), unsupported
+  charset (415), wrong field types and missing fields (400), unknown routes (404), internal errors without
+  details (500), unsigned or badly signed incentive-api requests (401/409):
+  [core-api](app/express-server/src/tests/robustness.test.js), [trace-api](trace-api/test/robustness.test.js),
+  [incentive-api](incentive/api/test/server.test.ts).
+- **Load test**: `make perf` runs a k6 baseline with reproducible synthetic data against the running stack;
+  see [perf/README.md](perf/README.md) for scenarios and results.
+- **Declared limits** (body sizes, rate limits, timeouts, measured capacity, error responses):
+  [design document, "Operational limits and performance"](docs/design-document.md#operational-limits-and-performance).
 
 ## Makefile Commands
 
@@ -555,6 +579,17 @@ make logs
 - `make test` - Runs the core-api, trace-api and contract tests (`make test-core-api`, `make test-trace-api`, `make test-contracts`)
 
 See [Getting started](https://github.com/Prometheus-X-association/data-value-chain-tracker/wiki/Getting-Started#makefile-commands) for the full list.
+
+### Tests, restart test and load test
+
+- `make test` - Runs all unit/HTTP tests: `test-core-api`, `test-trace-api`, `test-incentive-api`, `test-contracts`
+- `make test-core-api` - core-api tests (jest + supertest, in-memory MongoDB)
+- `make test-trace-api` - trace-api tests (`node --test`)
+- `make test-incentive-api` - incentive-api HTTP tests (`node --test` with ts-node)
+- `make test-contracts` - smart contract tests (Hardhat)
+- `make test-restart` - Container crash/restart test against the running stack (`make up` first)
+- `make perf` - Baseline load test with k6 (Docker image) against the running stack; writes
+  `perf/results/baseline-<date>.json` (see [perf/README.md](perf/README.md))
 
 ## Frontend pictures
 
