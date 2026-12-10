@@ -813,6 +813,89 @@ The configuration and deployment setting for Data Value Chain Tracker (DVCT), co
 5. Deployment:Use continuous integration/continuous deployment (CI/CD) pipelines via GitHub Actions, to automate testing and deployment. Use container orchestration tools like Kubernetes or Docker Swarm.
 6. Monitoring and Maintenance: Implement logging and monitoring using tools like Prometheus, Grafana, or ELK Stack to keep track of the system’s health and performance. Regular updates and security patches to dependencies should be managed through the chosen package managers and monitored via the CI/CD pipeline.
 
+## Operational limits and performance
+
+The limits below are those enforced by the demonstrator code and configuration (source in brackets). Values with an environment variable can be changed in `.env`.
+
+### Request limits
+
+| Limit | Value | Source |
+|---|---|---|
+| Request body, core-api | 256 KB (larger: `413`) | `app/express-server/src/app.js` |
+| Request body, trace-api | 256 KB (larger: `413`) | `trace-api/src/server.js` |
+| Request body, incentive-api | 64 KB (larger: `413`) | `incentive/api/src/server.ts` |
+| Request body at the gateway | 1 MB (`client_max_body_size`) | `app/nginx.conf` |
+| Gateway rate limit, `POST /api/auth/login` | 10 requests/min per client IP, burst 5 (`429`) | `app/nginx.conf` |
+| Gateway rate limit, `/trace-api/` | 10 requests/s per client IP, burst 20 (`429`) | `app/nginx.conf` |
+| Gateway read timeout, `/trace-api/` | 90 s | `app/nginx.conf` |
+| Failed sign-ins | 10 per username (`DVCT_LOGIN_MAX_FAILURES`) and 50 per client IP within 15 min (`429`) | `app/express-server/src/lib/auth.js` |
+| Session lifetime | 8 h (`DVCT_SESSION_TTL_MS`) | `app/express-server/src/lib/auth.js` |
+| Trace event strings / participants | 2048 characters per field; at most 100 participants | `trace-api/src/validation.js` |
+| Trace node references | at most 50 `prevDataId` entries, 2048 characters each | `app/express-server/src/lib/validation.js` |
+| `?wait=` on `POST /api/run-script` | capped at 60 s | `trace-api/src/server.js` |
+| Internal node lookup (`GET /api/internal/data`) | at most 500 nodes | `app/express-server/src/routes/dataRoutes.js` |
+| HMAC-signed incentive-api requests | timestamp within ±300 s; each signature accepted once (replay: `409`) | `incentive/api/src/middleware/hmacAuth.ts` |
+
+### Processing limits and timeouts
+
+| Setting | Default | Source |
+|---|---|---|
+| `DATAEXCHANGE_COMPLETION_TIMEOUT_SECONDS` (wait for a data exchange to complete) | 1800 s | `trace-api/src/config.js` |
+| `INCENTIVE_MAX_REWARD_POOL` (largest reward pool per event) | 1,000,000 PTX | `trace-api/src/config.js` |
+| `INCENTIVE_DEFAULT_REWARD_POOL` | 1000 PTX | `trace-api/src/config.js` |
+| `INCENTIVE_LOCK_SECONDS` (lock before distribution) | 60 s (allowed 60 s – 1 year) | `trace-api/src/config.js` |
+| `DATASPACE_HTTP_TIMEOUT_MS` (connector, catalog, contract requests) | 10 s; responses up to 2 MiB | `trace-api/src/config.js`, `trace-api/src/dataspace/http.js` |
+| Job retries | 5 attempts, back-off 5 s, 10 s, 20 s, 40 s | `trace-api/src/jobs.js` |
+| Job worker | one job at a time (single operator wallet), polls every 2 s | `trace-api/src/jobs.js` |
+| core-api call from the trace-api | 15 s timeout | `trace-api/src/traceability.js` |
+| incentive-api call / deposit confirmation | 30 s / 120 s timeout | `trace-api/src/incentive.js` |
+| Concurrent writes of the same trace node | merged, up to 3 attempts | `app/express-server/src/routes/dataRoutes.js` |
+| Readiness probes | 2 s timeout per dependency | health endpoints, see below |
+| Backward tracking depth | 3 levels, as specified in [Back and forward chain tracking](#back-and-forward-chain-tracking). The current API returns the whole authorized graph and the complete node tree; the depth is not limited in code. | `app/express-server/src/routes/fetchNodeTree.js` |
+
+### Health, restart and error behaviour
+
+| Endpoint | Meaning | Reachable |
+|---|---|---|
+| `GET /health` (core-api, trace-api, incentive-api) | Liveness: `200 {"status":"ok"}` | internal; through the gateway as `GET /api/health` and `GET /trace-api/health` |
+| `GET /health/ready` (core-api) | Readiness: MongoDB ping. `200 {"status":"ready","mongo":"up"}` or `503 {"status":"not_ready","mongo":"down"}` | internal only |
+| `GET /health/ready` (trace-api) | Readiness: MongoDB ping (decides), RPC node `eth_blockNumber` (reported) | internal only |
+| `GET /health/ready` (incentive-api) | Readiness: RPC node `getBlockNumber()` | internal only |
+
+Readiness responses reveal the state of internal dependencies and are therefore not published by the gateway. All services run with `restart: unless-stopped`; Docker healthchecks call the readiness endpoints every 10 s ([docker-compose.yml](../docker-compose.yml)), and the trace-api starts only when core-api and incentive-api are healthy. The APIs shut down gracefully on `SIGTERM`. `make test-restart` crashes and restarts each API and MongoDB and checks recovery and data persistence ([result](evidence/restart-test-2026-12-10.txt): every service healthy again within about 7 s, no data lost).
+
+| Status | Response body | When |
+|---|---|---|
+| 400 | `{"error":"Malformed JSON body"}`, or a validation message | Body is not valid JSON, missing or mistyped fields |
+| 401 | `{"error":"Authentication required"}` (or similar) | Missing or wrong session, bearer token, internal token or HMAC signature |
+| 403 | `{"error":"Cross-site request rejected"}` | Browser request from a foreign origin |
+| 404 | `{"error":"Not found"}` | Unknown route, or a node outside the caller's value chains |
+| 409 | `{"success":false,"error":"Request already processed"}` | Replayed incentive-api signature |
+| 413 | `{"error":"Request body too large"}` | Body above the service limit |
+| 415 | body-parser message | Unsupported charset or content encoding |
+| 429 | `{"error":"Too many failed sign-in attempts..."}` or gateway page | Sign-in throttling, gateway rate limit |
+| 500 | `{"error":"Internal server error"}` (no stack trace) | Unexpected error; details are logged only |
+| 503 | `{"status":"not_ready",...}` or `{"error":...}` | Readiness check failed; data-exchange endpoint not configured |
+
+The incentive-api adds `"success": false` to its error bodies.
+
+### Measured capacity (baseline)
+
+Measured with `make perf` (k6, synthetic data with a fixed seed) on 2026-12-10, on a fresh stack running on one laptop: WSL2 Ubuntu 24.04, Docker Engine 29.0.2, 22 logical CPUs, 16 GB RAM, local Anvil chain. Load: 1 → 20 virtual users over 1 minute, then 20 for 2 minutes, directly on the internal network. Details, method and raw results: [perf/README.md](../perf/README.md).
+
+| Scenario | Throughput | p50 | p95 | p99 | Errors |
+|---|---:|---:|---:|---:|---:|
+| Health probes | 3,429 req/s | 1.2 ms | 19.6 ms | 24.9 ms | 0 % |
+| Signed-in reads (graph of 309 nodes) | 54.6 req/s | 316 ms | 525 ms | 618 ms | 0 % |
+| Trace ingestion, end-to-end (`?wait=30`) | 29.8 events/s | 509 ms | 763 ms | 768 ms | 0 % |
+| Settlement (on-chain steps, sequential) | ≤ 8 per minute | fastest 7.1 s; 6 of 8 above 60 s | | | 0 % HTTP |
+
+Capacity limits of the demonstrator:
+
+- **Settlement** is processed one job at a time (single operator wallet), at most about 8 per minute. In the baseline, nonce reuse retries and lost deposit confirmations (up to 120 s) slowed it further and held up the job queue (see perf/README.md, "Observed bottlenecks").
+- **Reads** load the entire graph for every request, so their latency grows with the total number of nodes.
+- **Public throughput** is capped by the gateway rate limits above (10 trace events/s per client IP).
+
 ## Third Party Components & Licenses
 
 - Blockchain:
