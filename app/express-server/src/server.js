@@ -7,6 +7,7 @@ if (fs.existsSync(localEnvFile)) {
   process.loadEnvFile(localEnvFile);
 }
 
+const mongoose = require('mongoose');
 const app = require('./app');
 const connectWithRetry = require('./config/database');
 const Data = require('./models/data');
@@ -27,9 +28,16 @@ const start = async () => {
     );
   }
 
-  app.listen(port, () => {
+  const server = app.listen(port, () => {
     logger.info(`Server is running on port ${port}`);
   });
+
+  // As PID 1 in the container, node ignores SIGTERM unless it is handled ("docker stop" would wait 10s).
+  const shutdown = () => {
+    server.close(() => mongoose.disconnect().finally(() => process.exit(0)));
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
 };
 
 start().catch((error) => {
