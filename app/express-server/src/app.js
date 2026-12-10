@@ -4,6 +4,7 @@ const helmet = require('helmet');
 const swaggerUi = require('swagger-ui-express');
 const swaggerDocs = require('./config/swagger');
 const dataRoutes = require('./routes/dataRoutes');
+const healthRoutes = require('./routes/healthRoutes');
 const logger = require('./lib/logger');
 
 const app = express();
@@ -13,6 +14,9 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
+
+// Health probes come before CORS, body parsing and the authenticated routes.
+app.use(healthRoutes);
 
 // Browsers reach the API same-origin through the gateway. Extra origins must be listed explicitly.
 const allowedOrigins = String(process.env.DVCT_CORS_ORIGINS || '')
@@ -49,6 +53,10 @@ app.use((error, req, res, next) => {
   }
   if (error.type === 'entity.too.large') {
     return res.status(413).json({ error: 'Request body too large' });
+  }
+  // Other client errors of the body parser (e.g. 415 unsupported charset or encoding).
+  if (error.expose && error.status >= 400 && error.status < 500) {
+    return res.status(error.status).json({ error: error.message });
   }
   logger.error(`Unhandled error: ${error.stack || error.message}`);
   return res.status(500).json({ error: 'Internal server error' });
