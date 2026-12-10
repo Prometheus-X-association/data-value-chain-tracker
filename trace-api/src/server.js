@@ -24,8 +24,30 @@ const logger = {
 };
 
 const MAX_WAIT_SECONDS = 60;
+const PROBE_TIMEOUT_MS = 2000;
 
-export const createApp = ({ config, store, worker, dataspace = null }) => {
+// Runs a readiness probe (async () => boolean) with a timeout: "up", "down" or undefined if not configured.
+const runProbe = async (probe) => {
+  if (!probe) return undefined;
+  let timer;
+  try {
+    const ok = await Promise.race([
+      probe(),
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve(false), PROBE_TIMEOUT_MS);
+      }),
+    ]);
+    return ok ? "up" : "down";
+  } catch {
+    return "down";
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+// readiness: { mongo, rpc } probes. Only MongoDB gates readiness: events are queued there,
+// and the worker retries the chain steps while the RPC node is unavailable.
+export const createApp = ({ config, store, worker, dataspace = null, readiness = {} }) => {
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json({ limit: "256kb" }));
@@ -51,7 +73,16 @@ export const createApp = ({ config, store, worker, dataspace = null }) => {
     return job;
   };
 
-  app.get("/health", (req, res) => res.json({ status: "ok" }));
+  app.get("/health", (req, res) => res.set("Cache-Control", "no-store").json({ status: "ok" }));
+
+  app.get("/health/ready", async (req, res) => {
+    const [mongo, rpc] = await Promise.all([runProbe(readiness.mongo), runProbe(readiness.rpc)]);
+    const ready = mongo === "up";
+    res
+      .set("Cache-Control", "no-store")
+      .status(ready ? 200 : 503)
+      .json({ status: ready ? "ready" : "not_ready", mongo: mongo || "down", ...(rpc ? { rpc } : {}) });
+  });
 
   // Called by the PDC for every data exchange (and by workflow engines).
   // Validates synchronously, then records traceability and settles the payout as a job.
@@ -218,6 +249,10 @@ export const createApp = ({ config, store, worker, dataspace = null }) => {
     if (error.type === "entity.too.large") {
       return res.status(413).json({ error: "Request body too large" });
     }
+    // Other client errors of the body parser (e.g. 415 unsupported charset or encoding).
+    if (error.expose && error.status >= 400 && error.status < 500) {
+      return res.status(error.status).json({ error: error.message });
+    }
     logger.error(`Unhandled error: ${error.stack || error.message}`);
     return res.status(500).json({ error: "Internal server error" });
   });
@@ -260,7 +295,20 @@ const main = async () => {
     logger.info(`Data-exchange endpoint enabled for connectors: ${config.dataspace.connectorDomains.join(", ")}`);
   }
 
-  const server = createApp({ config, store, worker, dataspace }).listen(config.port, () => {
+  const readiness = {
+    mongo: async () => (await mongo.db().command({ ping: 1 })).ok === 1,
+    rpc: async () => {
+      const response = await fetch(config.rpcUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_blockNumber", params: [] }),
+        signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+      });
+      return response.ok && typeof (await response.json()).result === "string";
+    },
+  };
+
+  const server = createApp({ config, store, worker, dataspace, readiness }).listen(config.port, () => {
     logger.info(`trace-api listening on port ${config.port}, operator wallet ${incentive.operatorAddress}`);
   });
 
