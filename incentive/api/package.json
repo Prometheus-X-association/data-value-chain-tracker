@@ -6,6 +6,7 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
+    "test": "node -r ts-node/register/transpile-only --test test/server.test.ts",
     "dev": "ts-node src/index.ts"
   },
   "nodemonConfig": {
