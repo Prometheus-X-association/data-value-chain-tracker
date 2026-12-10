@@ -1,0 +1,34 @@
+# make test-restart - 2026-12-10T08:11Z - Docker 29.0.2, 2.40.3 compose, WSL2 Ubuntu 24.04 (22 CPUs, 16 GB)
+== 1. Waiting for a healthy stack (timeout 90s)
+== 2. Recording state through the gateway (http://localhost:3000)
+  event dvct-restart-test-1796890315 -> job bccaab6c-ac55-4b0d-a0f6-d6dbe93dd1e0, 2 nodes; 6 nodes visible to org3335
+== 3. Crash and restart each service
+  core-api: SIGKILL of the main process
+  core-api: docker compose restart
+  trace-api: SIGKILL of the main process
+  trace-api: docker compose restart
+  incentive-api: SIGKILL of the main process
+  incentive-api: docker compose restart
+  mongodb: SIGKILL of the main process
+  mongodb: docker compose restart
+== 4. Checking persisted state and probes
+
+== Summary
+SERVICE        CHECK                  RESULT DETAIL
+core-api       crash (SIGKILL)        PASS   healthy after 7152ms, restarted by Docker
+core-api       docker compose restart PASS   healthy after 6504ms
+trace-api      crash (SIGKILL)        PASS   healthy after 7076ms, restarted by Docker
+trace-api      docker compose restart PASS   healthy after 6528ms
+incentive-api  crash (SIGKILL)        PASS   healthy after 7003ms, restarted by Docker
+incentive-api  docker compose restart PASS   healthy after 5891ms
+mongodb        crash (SIGKILL)        PASS   healthy after 7078ms, restarted by Docker
+mongodb        docker compose restart PASS   healthy after 6646ms
+core graph     persistence            PASS   2 event nodes, 6 nodes visible (before: 6)
+trace jobs     persistence            PASS   job bccaab6c-ac55-4b0d-a0f6-d6dbe93dd1e0 still succeeded
+gateway        GET /api/health        PASS   200
+gateway        GET /trace-api/health  PASS   200
+core-api       GET /health/ready      PASS   200
+trace-api      GET /health/ready      PASS   200
+incentive-api  GET /health/ready      PASS   200
+
+RESTART TEST: PASS
