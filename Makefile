@@ -1,7 +1,7 @@
 DOCKER_COMPOSE_FILE = docker-compose.yml
 DOCKER_COMPOSE_DEV_FILE = docker-compose.dev.yml
 
-.PHONY: init sync-organizations up up-dev down rebuild clean logs build-all test test-core-api test-trace-api test-incentive-api test-contracts \
+.PHONY: init sync-organizations up up-dev down rebuild clean logs build-all test test-core-api test-trace-api test-incentive-api test-restart test-contracts \
 	build-core-frontend build-core-api build-incentive-api build-trace-api build-incentive-frontend build-hardhat
 
 # Generates .env (service secrets) and config/organizations.json (users with hashed passwords).
@@ -66,6 +66,11 @@ test-trace-api:
 
 test-incentive-api:
 	cd incentive/api && npm ci && npm test
+
+# Crashes and restarts core-api, trace-api, incentive-api and mongodb on the running stack (make up)
+# and checks that they recover and that recorded state persists.
+test-restart:
+	bash scripts/restart-test.sh
 
 test-contracts:
 	cd incentive/blockchain && npm ci --legacy-peer-deps && NODE_ENV=docker npx hardhat test
