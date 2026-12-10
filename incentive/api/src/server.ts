@@ -110,5 +110,13 @@ export async function startServer(config: ApiConfig) {
     console.log(`Incentive API running on port ${config.port}, relayer ${wallet.address}`);
   });
 
+  // As PID 1 in the container, node ignores SIGTERM unless it is handled ("docker stop" would wait 10s).
+  const shutdown = () => {
+    provider.destroy();
+    server.close(() => process.exit(0));
+  };
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
+
   return server;
 }
