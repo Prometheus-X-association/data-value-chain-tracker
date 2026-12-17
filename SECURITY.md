@@ -23,20 +23,21 @@ To help us understand and resolve the issue, please include as much of the follo
 
 ## Response Targets
 
-We will do our best to respond within the following timeframes:
+We aim to handle every report promptly and to keep the reporter informed throughout. We cannot guarantee fixed timeframes, as response times depend on the complexity of the issue and the available maintenance capacity of the project. The process is as follows:
 
-| Stage | Target |
-|---|---|
-| Acknowledgement of the report | 2 business days |
-| Triage and severity assessment | 7 days |
-| Fix or mitigation for Critical issues | 30 days |
-| Fix or mitigation for High and Medium issues | 90 days |
 
-If a fix requires more time, or would require major changes to DVCT, we will inform you and agree on an appropriate timeline or mitigation before any public disclosure. Please also see [MAINTENANCE.md](MAINTENANCE.md) for the scope of ongoing maintenance.
+*   **Acknowledgement:** We will confirm receipt of your report as soon as practical.
+*   **Triage and severity assessment:** We will assess the impact and assign a severity level.
+*   **Prioritisation:** Issues are addressed in order of severity, with Critical issues first, followed by High, Medium, and Low.
+*   **Fix or mitigation:** We will work on a fix or mitigation and share progress with you, including any delays.
+*   **Timing agreement:** Timelines for the fix and for public disclosure are agreed with the reporter on a case-by-case basis.
+
+
+If a fix requires major changes to DVCT, we will inform you and agree on an appropriate timeline or mitigation before any public disclosure. Please also see [MAINTENANCE.md](/Prometheus-X-association/data-value-chain-tracker/blob/main/MAINTENANCE.md) for the scope of ongoing maintenance.
 
 ## Disclosure Policy
 
-We follow a coordinated disclosure process. We kindly ask that you give us reasonable time to investigate and address the issue before sharing any details publicly. Once a fix or mitigation is available, we will agree on a disclosure date with you, typically within 90 days of the initial report.
+We follow a coordinated disclosure process. We kindly ask that you give us reasonable time to investigate and address the issue before sharing any details publicly. Once a fix or mitigation is available, we will agree on a disclosure date with you. The date is set case by case, based on the severity and complexity of the issue.
 
 ## Scope
 
