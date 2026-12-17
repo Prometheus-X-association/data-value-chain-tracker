@@ -23,7 +23,7 @@ To help us understand and resolve the issue, please include as much of the follo
 
 ## Response Targets
 
-We aim to handle every report through [Project issues report](/https://github.com/Prometheus-X-association/data-value-chain-tracker/issues) promptly and to keep the reporter informed throughout during the project maintenance period. We cannot guarantee fixed timeframes, as response times depend on the complexity of the issue and the available maintenance capacity of the project. The process is as follows:
+We aim to handle every report through [Project issues report](https://github.com/Prometheus-X-association/data-value-chain-tracker/issues) promptly and to keep the reporter informed throughout during the project maintenance period. We cannot guarantee fixed timeframes, as response times depend on the complexity of the issue and the available maintenance capacity of the project. The process is as follows:
 
 *   **Acknowledgement:** We will confirm receipt of your report as soon as practical.
 *   **Triage and severity assessment:** We will assess the impact and assign a severity level.
