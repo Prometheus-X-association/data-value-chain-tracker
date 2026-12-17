@@ -23,17 +23,14 @@ To help us understand and resolve the issue, please include as much of the follo
 
 ## Response Targets
 
-We aim to handle every report promptly and to keep the reporter informed throughout during the project maintenance period. We cannot guarantee fixed timeframes, as response times depend on the complexity of the issue and the available maintenance capacity of the project. The process is as follows:
-
+We aim to handle every report through [Project issues report](/https://github.com/Prometheus-X-association/data-value-chain-tracker/issues) promptly and to keep the reporter informed throughout during the project maintenance period. We cannot guarantee fixed timeframes, as response times depend on the complexity of the issue and the available maintenance capacity of the project. The process is as follows:
 
 *   **Acknowledgement:** We will confirm receipt of your report as soon as practical.
 *   **Triage and severity assessment:** We will assess the impact and assign a severity level.
 *   **Prioritisation:** Issues are addressed in order of severity, with Critical issues first, followed by High, Medium, and Low.
-*   **Fix or mitigation:** We will work on a fix or mitigation and share progress with you, including any delays.
-*   **Timing agreement:** Timelines for the fix and for public disclosure are agreed with the reporter on a case-by-case basis.
+*   **Fix or mitigation:** We will work on a fix or mitigation and share final progress with you, including any delays or not to continue the process.
 
-
-If a fix requires major changes to DVCT, we will inform you and agree on an appropriate timeline or mitigation before any public disclosure. Please also see [MAINTENANCE.md](/Prometheus-X-association/data-value-chain-tracker/blob/main/MAINTENANCE.md) for the scope of ongoing maintenance.
+If a fix requires major changes to DVCT, we will inform you on an appropriate mitigation before any public disclosure. Please also see [MAINTENANCE.md](/MAINTENANCE.md) for the scope of ongoing maintenance.
 
 ## Disclosure Policy
 
